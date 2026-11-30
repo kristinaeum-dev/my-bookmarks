@@ -23,6 +23,10 @@ main{max-width:360px;margin:0 auto;padding-top:clamp(38px,10vh,95px)}
 #edit{--edge:#b5cce4;background:#dceafa;color:#435f7a}.control#edit[aria-pressed="true"]{background:#bad9f4;--edge:#90b5d9;color:#305576}#remove{--edge:#c9bce2;background:#e9e0f7;color:#66547e}.control svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}.control[aria-pressed="true"]{background:#f7c8cc;color:#8f3443;--edge:#d99ca6}.control:disabled{opacity:.45;cursor:default}
 #empty{color:#82737a;text-align:center;font-size:14px;margin:0;padding:29px 0 18px}#hint{color:#9d4355;font-size:13px;text-align:center;margin:0 0 15px}.remove .bookmark{--edge:#d899a4;color:#8f3443}.remove .bookmark::before{content:'−';margin-right:9px;font-size:20px}
 .editing .bookmark{--edge:#a9bcd4;color:#435f7a}.editing .bookmark::before{content:"✎";margin-right:9px;font-size:20px}dialog{width:min(360px,calc(100% - 48px));border:1.5px solid #e0c9c8;border-radius:24px;padding:25px;color:#493c46;background:#fffaf2;box-shadow:0 8px 0 #ad89921c,0 15px 55px #6e4a5129}dialog::backdrop{background:#51404c50}h1{font-size:20px;margin:0 0 20px;font-weight:750;letter-spacing:-.04em}label{font-size:13px;display:block;margin:0 0 7px;color:#76636d;font-weight:600}input{width:100%;border:1.5px solid #e1cdd2;border-radius:13px;padding:12px;font:inherit;font-size:16px;margin-bottom:15px;color:#493c46;background:#fffdf9}.actions{display:flex;justify-content:flex-end;gap:9px;margin-top:8px}.actions button{border:1.5px solid #e1cdd2;border-radius:13px;background:#fffdf9;padding:10px 19px;min-height:44px;font:inherit;font-weight:650;color:#493c46;cursor:pointer}.actions .primary{background:#f8dce5;color:#634252;border-color:#dab4c1}#error{font-size:13px;color:#9d4355;margin:0}[hidden]{display:none!important}
+.bookmark{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-user-drag:none;touch-action:pan-y}
+.bookmark.drag-placeholder{opacity:.25;transform:none;box-shadow:none}
+.drag-ghost.bookmark{position:fixed;z-index:1000;margin:0;pointer-events:none;transform:scale(1.035);box-shadow:0 8px 18px #493c4638,0 4px 0 var(--edge);transition:none;cursor:grabbing}
+.is-reordering,.is-reordering *{cursor:grabbing!important;user-select:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -98,6 +102,77 @@ $('form').onsubmit=e=>{
   const next=editIndex===null?[...items,{name,url}]:items.map((item,i)=>i===editIndex?{...item,name,url}:item);
   if(save(next)){$('dialog').close();editIndex=null;render();}
 };
+// Long press to reorder. Before a hold activates, normal taps and scrolling work.
+const list=$('links');
+let gesture=null, blockedClickUntil=0;
+const HOLD_MS=450, MOVE_TOLERANCE=9;
+function beginHold(el,x,y,kind,id){
+  if(mode||gesture||!el||items.length<2)return;
+  blockedClickUntil=0;
+  const g={el,x,y,startX:x,startY:y,kind,id,active:false,original:[...list.children]};
+  gesture=g;
+  g.timer=setTimeout(()=>{
+    if(gesture!==g||mode||!el.isConnected)return;
+    const r=el.getBoundingClientRect(), style=getComputedStyle(el);
+    g.active=true;g.offsetY=g.startY-r.top;
+    const ghost=el.cloneNode(true);ghost.removeAttribute('href');ghost.setAttribute('aria-hidden','true');ghost.tabIndex=-1;
+    ghost.classList.add('drag-ghost');ghost.style.setProperty('--fill',style.getPropertyValue('--fill'));ghost.style.setProperty('--edge',style.getPropertyValue('--edge'));
+    Object.assign(ghost.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+    document.body.append(ghost);g.ghost=ghost;el.classList.add('drag-placeholder');document.body.classList.add('is-reordering');
+    if(navigator.vibrate)try{navigator.vibrate(20);}catch(e){}
+    moveGhost(g);g.frame=requestAnimationFrame(()=>autoScroll(g));
+  },HOLD_MS);
+}
+function moveGhost(g){
+  g.ghost.style.top=(g.y-g.offsetY)+'px';
+  const others=[...list.children].filter(el=>el!==g.el);
+  const before=others.find(el=>{const r=el.getBoundingClientRect();return g.y<r.top+r.height/2;});
+  if(before){if(g.el.nextElementSibling!==before)list.insertBefore(g.el,before);}
+  else if(list.lastElementChild!==g.el)list.append(g.el);
+}
+function autoScroll(g){
+  if(gesture!==g||!g.active)return;
+  const edge=72, h=window.innerHeight;
+  const speed=g.y<edge?-Math.min(14,(edge-g.y)*.25):g.y>h-edge?Math.min(14,(g.y-h+edge)*.25):0;
+  if(speed){const before=window.scrollY;window.scrollBy(0,speed);if(window.scrollY!==before)moveGhost(g);}
+  g.frame=requestAnimationFrame(()=>autoScroll(g));
+}
+function trackHold(x,y,e){
+  const g=gesture;if(!g)return;
+  if(!g.active&&Math.hypot(x-g.startX,y-g.startY)>MOVE_TOLERANCE){finishHold(false);return;}
+  g.x=x;g.y=y;
+  if(g.active){if(e.cancelable)e.preventDefault();moveGhost(g);}
+}
+function finishHold(commit,e){
+  const g=gesture;if(!g)return;
+  gesture=null;clearTimeout(g.timer);
+  if(!g.active)return;
+  if(e&&e.cancelable)e.preventDefault();
+  blockedClickUntil=Date.now()+750;
+  cancelAnimationFrame(g.frame);g.ghost.remove();g.el.classList.remove('drag-placeholder');document.body.classList.remove('is-reordering');
+  if(commit){const next=[...list.children].map(el=>items[g.original.indexOf(el)]);save(next);}
+  render();
+}
+list.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1){finishHold(false);return;}
+  const t=e.changedTouches[0];beginHold(e.target.closest('.bookmark'),t.clientX,t.clientY,'touch',t.identifier);
+},{passive:true});
+document.addEventListener('touchmove',e=>{
+  const g=gesture;if(!g||g.kind!=='touch')return;
+  if(e.touches.length!==1){finishHold(false);return;}
+  const t=[...e.changedTouches].find(t=>t.identifier===g.id);if(t)trackHold(t.clientX,t.clientY,e);
+},{passive:false});
+document.addEventListener('touchend',e=>{const g=gesture;if(g&&g.kind==='touch'&&[...e.changedTouches].some(t=>t.identifier===g.id))finishHold(true,e);},{passive:false});
+document.addEventListener('touchcancel',()=>{if(gesture?.kind==='touch')finishHold(false);});
+list.addEventListener('pointerdown',e=>{if(e.pointerType!=='touch'&&e.button===0)beginHold(e.target.closest('.bookmark'),e.clientX,e.clientY,'pointer',e.pointerId);});
+window.addEventListener('pointermove',e=>{if(gesture?.kind==='pointer'&&gesture.id===e.pointerId)trackHold(e.clientX,e.clientY,e);});
+window.addEventListener('pointerup',e=>{if(gesture?.kind==='pointer'&&gesture.id===e.pointerId)finishHold(true,e);});
+window.addEventListener('pointercancel',e=>{if(gesture?.kind==='pointer'&&gesture.id===e.pointerId)finishHold(false);});
+window.addEventListener('blur',()=>finishHold(false));
+list.addEventListener('contextmenu',e=>{if(!mode&&e.target.closest('.bookmark'))e.preventDefault();});
+list.addEventListener('dragstart',e=>e.preventDefault());
+list.addEventListener('click',e=>{if(!mode&&(gesture?.active||Date.now()<blockedClickUntil)&&e.detail!==0){e.preventDefault();e.stopImmediatePropagation();}},true);
+
 render();
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(()=>{});
 </script>

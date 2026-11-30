@@ -20,9 +20,9 @@ main{max-width:360px;margin:0 auto;padding-top:clamp(38px,10vh,95px)}
 .bookmark:focus-visible,.control:focus-visible,button:focus-visible,input:focus-visible{outline:2px solid #897082;outline-offset:4px}
 .controls{display:flex;justify-content:flex-end;gap:13px;margin-top:25px}
 .control{--edge:#dbb0c0;display:grid;place-items:center;width:49px;height:49px;border:1.5px solid var(--edge);border-radius:17px;background:#f8dce5;color:#6b485b;cursor:pointer;padding:0;box-shadow:0 3px 0 var(--edge);transition:transform .12s,box-shadow .12s;-webkit-tap-highlight-color:transparent}
-#remove{--edge:#c9bce2;background:#e9e0f7;color:#66547e}.control svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}.control[aria-pressed="true"]{background:#f7c8cc;color:#8f3443;--edge:#d99ca6}.control:disabled{opacity:.45;cursor:default}
+#edit{--edge:#b5cce4;background:#dceafa;color:#435f7a}.control#edit[aria-pressed="true"]{background:#bad9f4;--edge:#90b5d9;color:#305576}#remove{--edge:#c9bce2;background:#e9e0f7;color:#66547e}.control svg{width:24px;height:24px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round}.control[aria-pressed="true"]{background:#f7c8cc;color:#8f3443;--edge:#d99ca6}.control:disabled{opacity:.45;cursor:default}
 #empty{color:#82737a;text-align:center;font-size:14px;margin:0;padding:29px 0 18px}#hint{color:#9d4355;font-size:13px;text-align:center;margin:0 0 15px}.remove .bookmark{--edge:#d899a4;color:#8f3443}.remove .bookmark::before{content:'−';margin-right:9px;font-size:20px}
-dialog{width:min(360px,calc(100% - 48px));border:1.5px solid #e0c9c8;border-radius:24px;padding:25px;color:#493c46;background:#fffaf2;box-shadow:0 8px 0 #ad89921c,0 15px 55px #6e4a5129}dialog::backdrop{background:#51404c50}h1{font-size:20px;margin:0 0 20px;font-weight:750;letter-spacing:-.04em}label{font-size:13px;display:block;margin:0 0 7px;color:#76636d;font-weight:600}input{width:100%;border:1.5px solid #e1cdd2;border-radius:13px;padding:12px;font:inherit;font-size:16px;margin-bottom:15px;color:#493c46;background:#fffdf9}.actions{display:flex;justify-content:flex-end;gap:9px;margin-top:8px}.actions button{border:1.5px solid #e1cdd2;border-radius:13px;background:#fffdf9;padding:10px 19px;min-height:44px;font:inherit;font-weight:650;color:#493c46;cursor:pointer}.actions .primary{background:#f8dce5;color:#634252;border-color:#dab4c1}#error{font-size:13px;color:#9d4355;margin:0}[hidden]{display:none!important}
+.editing .bookmark{--edge:#a9bcd4;color:#435f7a}.editing .bookmark::before{content:"✎";margin-right:9px;font-size:20px}dialog{width:min(360px,calc(100% - 48px));border:1.5px solid #e0c9c8;border-radius:24px;padding:25px;color:#493c46;background:#fffaf2;box-shadow:0 8px 0 #ad89921c,0 15px 55px #6e4a5129}dialog::backdrop{background:#51404c50}h1{font-size:20px;margin:0 0 20px;font-weight:750;letter-spacing:-.04em}label{font-size:13px;display:block;margin:0 0 7px;color:#76636d;font-weight:600}input{width:100%;border:1.5px solid #e1cdd2;border-radius:13px;padding:12px;font:inherit;font-size:16px;margin-bottom:15px;color:#493c46;background:#fffdf9}.actions{display:flex;justify-content:flex-end;gap:9px;margin-top:8px}.actions button{border:1.5px solid #e1cdd2;border-radius:13px;background:#fffdf9;padding:10px 19px;min-height:44px;font:inherit;font-weight:650;color:#493c46;cursor:pointer}.actions .primary{background:#f8dce5;color:#634252;border-color:#dab4c1}#error{font-size:13px;color:#9d4355;margin:0}[hidden]{display:none!important}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
 </style>
 </head>
@@ -34,6 +34,7 @@ dialog{width:min(360px,calc(100% - 48px));border:1.5px solid #e0c9c8;border-radi
 <div class="controls">
 <button type="button" class="control" id="add" aria-label="링크 추가"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 4v16M4 12h16"/></svg></button>
 <button type="button" class="control" id="remove" aria-label="링크 제거" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h16"/></svg></button>
+<button type="button" class="control" id="edit" aria-label="링크 수정" aria-pressed="false"><svg viewBox="0 0 24 24" aria-hidden="true" stroke-linejoin="round"><path d="m15 5 4 4M4 20l4.5-1 11-11a2.8 2.8 0 0 0-4-4l-11 11L4 20Z"/></svg></button>
 </div>
 </main>
 <dialog id="dialog" aria-labelledby="dialogTitle">
@@ -42,14 +43,14 @@ dialog{width:min(360px,calc(100% - 48px));border:1.5px solid #e0c9c8;border-radi
 <label for="name">버튼 이름</label><input id="name" maxlength="100" placeholder="예: 네이버" required autocomplete="off">
 <label for="url">링크 주소</label><input id="url" placeholder="https://naver.com" required inputmode="url" autocapitalize="none" spellcheck="false" autocomplete="off">
 <p id="error" role="alert" hidden></p>
-<div class="actions"><button type="button" id="cancel">취소</button><button class="primary" type="submit">추가</button></div>
+<div class="actions"><button type="button" id="cancel">취소</button><button class="primary" id="submit" type="submit">추가</button></div>
 </form>
 </dialog>
 <script>
 'use strict';
 const KEY='personal-bookmarks-v1';
 const $=id=>document.getElementById(id);
-let items=[], removing=false;
+let items=[], mode=null, editIndex=null;
 function parseURL(value){
   const raw=value.trim();
   const parsed=new URL(/^[a-z][a-z\d+.-]*:\/\//i.test(raw)?raw:'https://'+raw);
@@ -60,27 +61,42 @@ try{const stored=JSON.parse(localStorage.getItem(KEY)||'[]');if(Array.isArray(st
 function save(next){try{localStorage.setItem(KEY,JSON.stringify(next));items=next;return true;}catch(e){alert('링크를 저장할 수 없습니다. 브라우저의 저장 공간 설정을 확인해 주세요.');return false;}}
 function render(){
   $('links').replaceChildren();
-  $('links').classList.toggle('remove',removing);
-  $('hint').hidden=!removing;
-  $('remove').setAttribute('aria-pressed',String(removing));
-  $('remove').disabled=items.length===0;
+  $('links').classList.toggle('remove',mode==='remove');
+  $('links').classList.toggle('editing',mode==='edit');
+  $('hint').hidden=!mode;
+  $('hint').textContent=mode==='edit'?'수정할 링크를 선택하세요.':'삭제할 링크를 선택하세요.';
+  for(const id of ['remove','edit']){
+    $(id).setAttribute('aria-pressed',String(mode===id));
+    $(id).disabled=items.length===0;
+  }
   $('empty').hidden=items.length!==0;
   items.forEach((item,i)=>{
-    const el=document.createElement(removing?'button':'a');
+    const el=document.createElement(mode?'button':'a');
     el.className='bookmark';el.textContent=item.name;
-    if(removing){el.type='button';el.setAttribute('aria-label',item.name+' 삭제');el.onclick=()=>{
-      if(confirm('“'+item.name+'” 링크를 삭제할까요?')&&save(items.filter((_,j)=>i!==j))){removing=false;render();}
-    };}else{el.href=item.url;el.target='_blank';el.rel='noopener noreferrer';}
+    if(mode==='remove'){el.type='button';el.setAttribute('aria-label',item.name+' 삭제');el.onclick=()=>{
+      if(confirm('“'+item.name+'” 링크를 삭제할까요?')&&save(items.filter((_,j)=>i!==j))){mode=null;render();}
+    };}else if(mode==='edit'){el.type='button';el.setAttribute('aria-label',item.name+' 수정');el.onclick=()=>openEditor(i);}
+    else{el.href=item.url;el.target='_blank';el.rel='noopener noreferrer';}
     $('links').append(el);
   });
 }
-$('add').onclick=()=>{removing=false;render();$('form').reset();$('error').hidden=true;$('dialog').showModal();};
-$('remove').onclick=()=>{removing=!removing;render();};
+function openEditor(index=null){
+  editIndex=index;mode=null;render();$('form').reset();$('error').hidden=true;
+  const editing=index!==null;
+  $('dialogTitle').textContent=editing?'링크 수정':'링크 추가';
+  $('submit').textContent=editing?'저장':'추가';
+  if(editing){$('name').value=items[index].name;$('url').value=items[index].url;}
+  $('dialog').showModal();
+}
+$('add').onclick=()=>openEditor();
+$('edit').onclick=()=>{mode=mode==='edit'?null:'edit';render();};
+$('remove').onclick=()=>{mode=mode==='remove'?null:'remove';render();};
 $('cancel').onclick=()=>$('dialog').close();
 $('form').onsubmit=e=>{
   e.preventDefault();const name=$('name').value.trim();let url;
   try{if(!name)throw Error('이름을 입력하세요.');url=parseURL($('url').value);}catch(err){$('error').textContent=!name?'이름을 입력하세요.':'올바른 웹사이트 주소를 입력하세요.';$('error').hidden=false;return;}
-  if(save([...items,{name,url}])){$('dialog').close();render();}
+  const next=editIndex===null?[...items,{name,url}]:items.map((item,i)=>i===editIndex?{...item,name,url}:item);
+  if(save(next)){$('dialog').close();editIndex=null;render();}
 };
 render();
 if('serviceWorker' in navigator && /^https?:$/.test(location.protocol))navigator.serviceWorker.register('./sw.js').catch(()=>{});
